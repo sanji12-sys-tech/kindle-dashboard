@@ -2,11 +2,12 @@
 # Wait for a working internet connection (up to 90 s), reconnecting Wi-Fi if needed.
 # Normally the reader UI asks the connection manager (cmd) to reconnect after the
 # Kindle wakes. The dashboard stops that UI, so after a deep sleep Wi-Fi stays on but
-# never rejoins the network (cmState READY/PENDING). We make that request ourselves,
-# escalating step by step:
+# never rejoins the network (cmState READY/PENDING). We make that request ourselves:
 #   at once  Wi-Fi on + ask cmd to connect (what the reader UI does)
-#   20 s     scan for networks, then ask again
-#   45 s     switch the Wi-Fi radio off and on, then ask again
+#    8 s     switch the Wi-Fi radio off and on, then ask again
+#   40 s     once more
+# Tested on the PW5 (2026-11-29): after a deep sleep only the radio off/on reconnects;
+# a request or a scan on its own leaves it PENDING.
 test_ip=$1
 
 if [ -z "$test_ip" ]; then
@@ -37,15 +38,8 @@ until online; do
     stage=1
     step="connect request"
     ask_to_connect
-  elif [ "$stage" -eq 1 ] && [ "$elapsed" -ge 20 ]; then
-    stage=2
-    echo "Still offline after ${elapsed}s ($(wifi_state)); scanning"
-    step="scan + connect request"
-    lipc-set-prop com.lab126.wifid scan "" >/dev/null 2>&1
-    sleep 3
-    ask_to_connect
-  elif [ "$stage" -eq 2 ] && [ "$elapsed" -ge 45 ]; then
-    stage=3
+  elif { [ "$stage" -eq 1 ] && [ "$elapsed" -ge 8 ]; } || { [ "$stage" -eq 2 ] && [ "$elapsed" -ge 40 ]; }; then
+    stage=$((stage + 1))
     echo "Still offline after ${elapsed}s ($(wifi_state)); restarting Wi-Fi radio"
     step="radio off/on"
     lipc-set-prop com.lab126.wifid enable 0 >/dev/null 2>&1

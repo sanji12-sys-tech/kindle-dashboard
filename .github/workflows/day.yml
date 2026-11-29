@@ -120,7 +120,20 @@ jobs:
         with:
           path: out
           name: github-pages-${{ matrix.at }}
+      # A just-uploaded artifact can take a few seconds to appear in the run's artifact
+      # list, and deploy-pages fails if it can't find it ("No artifacts named ...").
+      # So wait briefly, and if it still fails, wait longer and try once more.
       - if: steps.wait.outputs.skip == 'false'
+        run: sleep 8
+      - id: deploy1
+        if: steps.wait.outputs.skip == 'false'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ matrix.at }}
+      - if: steps.wait.outputs.skip == 'false' && steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - if: steps.wait.outputs.skip == 'false' && steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ matrix.at }}

@@ -13,12 +13,17 @@ function sun(ctx, cx, cy, r) {
   }
 }
 
+// Crescent: a black disc with a white disc over its upper right (icons always sit on white).
 function moon(ctx, cx, cy, r) {
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0.35 * Math.PI, 1.85 * Math.PI, false);
-  ctx.arc(cx + r * 0.55, cy - r * 0.3, r * 0.8, 1.75 * Math.PI, 0.5 * Math.PI, true);
-  ctx.closePath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(cx + r * 0.45, cy - r * 0.35, r * 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 // A cloud is three circles on a rounded base. Outlined clouds are drawn as a black cloud with a

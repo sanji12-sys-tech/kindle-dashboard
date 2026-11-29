@@ -114,11 +114,26 @@ rtc_sleep() {
   fi
 }
 
+# REFRESH_SCHEDULE may hold several cron expressions separated by ";"
+# (e.g. every 15 min all day, plus every 3 min at rush hour). Wake for whichever comes first.
+next_wakeup() {
+  best=""
+  old_ifs=$IFS
+  IFS=';'
+  for sched in $REFRESH_SCHEDULE; do
+    IFS=$old_ifs
+    secs=$("$DIR/next-wakeup" --schedule="$sched" --timezone="$TIMEZONE") || continue
+    if [ -z "$best" ] || [ "$secs" -lt "$best" ]; then best=$secs; fi
+  done
+  IFS=$old_ifs
+  echo "${best:-900}"
+}
+
 main_loop() {
   while true; do
     log_battery_stats
 
-    next_wakeup_secs=$("$DIR/next-wakeup" --schedule="$REFRESH_SCHEDULE" --timezone="$TIMEZONE")
+    next_wakeup_secs=$(next_wakeup)
 
     if [ "$next_wakeup_secs" -gt "$SLEEP_SCREEN_INTERVAL" ]; then
       action="sleep"

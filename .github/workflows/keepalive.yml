@@ -16,6 +16,7 @@ jobs:
     steps:
       - run: |
           gh api -X PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/rush.yml/enable"
           gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"
         env:
           GH_TOKEN: ${{ github.token }}

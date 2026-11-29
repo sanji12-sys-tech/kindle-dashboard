@@ -1,0 +1,99 @@
+name: Rush hour (7:00-8:30 every 3 min)
+
+# GitHub's scheduler is too coarse and too unreliable for 3-minute updates, so one run
+# starts before 7am and then publishes on a fixed timetable: one matrix job per 3-minute
+# slot, run one after another (max-parallel: 1). Each job sets up, waits for its slot,
+# renders and deploys.
+on:
+  schedule:
+    - cron: '41 19 * * *' # 6:41am Sydney during daylight saving (AEDT, UTC+11)
+    - cron: '41 20 * * *' # 6:41am Sydney otherwise (AEST, UTC+10)
+  workflow_dispatch:
+    inputs:
+      slots:
+        description: Number of 3-minute updates, starting now (for testing)
+        default: '3'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rush
+  cancel-in-progress: false
+
+env:
+  SLOT_SECS: 180
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.p.outputs.go }}
+      base: ${{ steps.p.outputs.base }}
+      slots: ${{ steps.p.outputs.slots }}
+    steps:
+      - id: p
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            go=true
+            base=$(( $(date +%s) + 90 ))
+            n=${{ inputs.slots }}
+          else
+            # Two cron lines cover daylight saving; only the one that lands before 7:30am Sydney time goes ahead.
+            hm=$(( 10#$(TZ=Australia/Sydney date +%H%M) ))
+            if [ "$hm" -ge 600 ] && [ "$hm" -lt 730 ]; then go=true; else go=false; fi
+            base=$(TZ=Australia/Sydney date -d 'today 07:00' +%s)
+            n=31
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "slots=[$(seq -s, 0 $((n - 1)))]" >> "$GITHUB_OUTPUT"
+          echo "go=$go base=$(TZ=Australia/Sydney date -d @$base) slots=$n"
+
+  tick:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        slot: ${{ fromJSON(needs.plan.outputs.slots) }}
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: wait
+        name: Wait for this slot
+        run: |
+          target=$(( ${{ needs.plan.outputs.base }} + ${{ matrix.slot }} * SLOT_SECS ))
+          now=$(date +%s)
+          if [ "$now" -gt $(( target + SLOT_SECS - 30 )) ]; then
+            echo "Missed this slot; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$now" -lt "$target" ] && sleep $(( target - now ))
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - name: Render dashboard
+        if: steps.wait.outputs.skip == 'false'
+        run: node src/index.js
+        env:
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+          name: github-pages-${{ matrix.slot }}
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ matrix.slot }}

@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Download the dashboard image to "$1", and the train times for the countdown
-# (departures.txt) next to it.
+# Download the dashboard image to "$1", and next to it the train times for the
+# countdown (departures.txt) and the clock's position (clock.txt).
 # Tries kindle-dash's bundled xh first. If that fails (e.g. the known HTTPS/certificate
 # problem on some Paperwhites), falls back to the Kindle's own curl.
 # The ?t= query avoids getting an older copy from the GitHub Pages cache.
@@ -42,4 +42,10 @@ mv "$TMP" "$OUT"
 rm -f "$DEPARTURES"
 get departures.txt "$DEPARTURES.tmp" && mv "$DEPARTURES.tmp" "$DEPARTURES"
 rm -f "$DEPARTURES.tmp"
+
+# Where the clock goes. If this download fails, keep the last copy (clock.sh also
+# has the position built in).
+CLOCK="$(dirname "$OUT")/clock.txt"
+get clock.txt "$CLOCK.tmp" && mv "$CLOCK.tmp" "$CLOCK"
+rm -f "$CLOCK.tmp"
 exit 0

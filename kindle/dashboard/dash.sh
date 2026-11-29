@@ -18,8 +18,8 @@ SLEEP_SCREEN_INTERVAL=${SLEEP_SCREEN_INTERVAL:-3600}
 # PW5 (FW 5.19): the wake timer is the standard Linux RTC alarm, not mxc_rtc.0/wakeup_enable.
 RTC=/sys/class/rtc/rtc0/wakealarm
 AFTER_REFRESH_CMD="$DIR/local/after-refresh.sh"
-COUNTDOWN_CMD="$DIR/local/countdown.sh"
-COUNTDOWN_SCHEDULE=${COUNTDOWN_SCHEDULE:-""}
+TICK_CMD="$DIR/local/tick.sh"
+TICK_SCHEDULE=${TICK_SCHEDULE:-""}
 
 LOW_BATTERY_REPORTING=${LOW_BATTERY_REPORTING:-false}
 LOW_BATTERY_THRESHOLD_PERCENT=${LOW_BATTERY_THRESHOLD_PERCENT:-10}
@@ -203,17 +203,17 @@ next_refresh() {
   echo "${secs:-900}"
 }
 
-# Between two downloads, wake for each COUNTDOWN_SCHEDULE time just to redraw the
-# "in X min" times. No Wi-Fi is needed, so each of these wakes takes only a moment.
-countdown_ticks() {
+# Between two downloads, wake for each TICK_SCHEDULE time just to redraw the clock and
+# the "in X min" times. No Wi-Fi is needed, so each of these wakes takes only a moment.
+# (Not logged each minute, to keep the log readable; rtc_sleep logs any problems.)
+minute_ticks() {
   while true; do
     refresh_in=$(next_refresh)
-    tick_in=$(next_wakeup "$COUNTDOWN_SCHEDULE")
-    # Stop when the next download comes first (it redraws the countdown anyway).
+    tick_in=$(next_wakeup "$TICK_SCHEDULE")
+    # Stop when the next download comes first (it redraws these anyway).
     if [ -z "$tick_in" ] || [ "$tick_in" -ge $((refresh_in - 20)) ]; then return; fi
     rtc_sleep "$tick_in"
-    echo "$(date) Countdown tick"
-    "$COUNTDOWN_CMD"
+    "$TICK_CMD"
   done
 }
 
@@ -235,7 +235,7 @@ main_loop() {
     # (raise AWAKE_SECS in local/env.sh to leave more time for SSH)
     sleep "${AWAKE_SECS:-10}"
 
-    [ "$action" = suspend ] && countdown_ticks
+    [ "$action" = suspend ] && minute_ticks
 
     # Worked out now, not before the refresh, so time spent waiting for Wi-Fi
     # doesn't make the next wake late.

@@ -37,7 +37,8 @@ const deg = (t) => `${Math.round(t)}°`;
 
 function header(ctx, now) {
   text(ctx, dateFmt.format(now), M, 125, { size: 76, bold: true });
-  text(ctx, `${LOCATION.name}  ·  Updated ${clock(now)}`, M, 185, { size: 40, color: GREY });
+  // No "Updated" time here: the Kindle draws the current time every minute (see CLOCK).
+  text(ctx, LOCATION.name, M, 185, { size: 40, color: GREY });
   // The top-right corner is left empty on purpose: the Kindle prints its battery level there.
   rule(ctx, 215);
 }
@@ -100,6 +101,17 @@ function weatherBlock(ctx, w) {
   });
 }
 
+// Current time, right of the big temperature. Drawn here as of publishing; the Kindle
+// wipes this box and redraws it every minute (local/clock.sh), centred:
+// the time on the first line, "am"/"pm" on the second.
+export const CLOCK = { x: 890, y: 262, w: WIDTH - M - 890, h: 206, size: 104, ampmSize: 52 };
+function clockBlock(ctx, now) {
+  const [time, ampm] = clock(now).split(' ');
+  const cx = CLOCK.x + CLOCK.w / 2;
+  text(ctx, time, cx, CLOCK.y + 92, { size: CLOCK.size, bold: true, align: 'center' });
+  text(ctx, ampm, cx, CLOCK.y + 170, { size: CLOCK.ampmSize, bold: true, align: 'center' });
+}
+
 // "in 4 min", "now" or "gone": also drawn by the Kindle every minute (local/countdown.sh).
 export const COUNTDOWN = { size: 44 };
 export function countdownText(departs, now) {
@@ -144,7 +156,8 @@ function trainsBlock(ctx, t, now, slots) {
 
       // Countdown box, right of the departure time. The Kindle clears and redraws it.
       if (!tr.cancelled) {
-        const box = { x: Math.round(x + clockW + 24), y: y - 54, w: 0, h: 64 };
+        // Ends at y + 6, clear of the grey line below (its letters start around y + 15).
+        const box = { x: Math.round(x + clockW + 24), y: y - 54, w: 0, h: 60 };
         box.w = Math.round(colRight - box.x);
         text(ctx, countdownText(tr.departs, now), box.x, y - 4, { size: COUNTDOWN.size, bold: true });
         slots?.push({ departs: tr.departs, ...box });
@@ -170,6 +183,7 @@ export function render({ now, weather, trains, slots }) {
 
   header(ctx, now);
   weatherBlock(ctx, weather);
+  clockBlock(ctx, now);
   trainsBlock(ctx, trains, now, slots);
 
   return toGrayPng(ctx.getImageData(0, 0, WIDTH, HEIGHT).data);

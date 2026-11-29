@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { getWeather } from './weather.js';
 import { getTrains } from './trains.js';
-import { render } from './render.js';
+import { render, CLOCK } from './render.js';
 
 const OUT = new URL('../out/', import.meta.url);
 
@@ -58,6 +58,9 @@ await writeFile(file, png);
 //   <departure, Unix seconds> <box left> <box top> <box width> <box height>
 await writeFile(new URL('departures.txt', OUT),
   slots.map((s) => `${Math.round(s.departs / 1000)} ${s.x} ${s.y} ${s.w} ${s.h}\n`).join(''));
+// For the Kindle's clock: <box left> <box top> <box width> <box height> <time px> <am/pm px>
+await writeFile(new URL('clock.txt', OUT),
+  `${CLOCK.x} ${CLOCK.y} ${CLOCK.w} ${CLOCK.h} ${CLOCK.size} ${CLOCK.ampmSize}\n`);
 await writeFile(new URL('index.html', OUT), '<!doctype html><meta charset="utf-8"><title>Kindle dashboard</title><img src="dashboard.png" style="max-height:100vh" alt="dashboard">\n');
 if (weather) {
   // Re-publish the weather (fresh or still-valid saved copy) for the next run's fallback.

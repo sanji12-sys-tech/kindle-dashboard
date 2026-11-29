@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "name": "Kindle Dashboard",
+      "items": [
+        { "name": "Start dashboard", "action": "/mnt/us/dashboard/start.sh", "exitmenu": true },
+        { "name": "Stop dashboard", "action": "/mnt/us/dashboard/stop.sh", "exitmenu": true }
+      ]
+    }
+  ]
+}

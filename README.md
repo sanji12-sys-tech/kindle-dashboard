@@ -27,3 +27,16 @@ Without a key, the train section shows sample data, labelled as such.
 Location, stations and screen size are set in `src/config.js`.
 
 Font: Atkinson Hyperlegible (SIL Open Font License, see `fonts/OFL.txt`).
+
+## Kindle side (`kindle/`)
+Based on kindle-dash v1.0.0-beta.4, with fixes for the Paperwhite 5 on FW 5.19:
+- The wake timer uses `/sys/class/rtc/rtc0/wakealarm`; the PW5 has no `mxc_rtc.0`.
+- The reader UI is stopped with `initctl stop framework` / `lab126_gui`; there's no `/etc/init.d/framework`.
+- If suspend is refused or cut short, it waits out the rest instead of refreshing in a tight loop.
+- `local/fetch-dashboard.sh` tries `xh` first, falls back to `curl`, and only replaces the image with a valid PNG.
+- `local/after-refresh.sh` prints the battery level in the top-right corner with FBInk.
+- A full-size `sleeping.png` for overnight (`node src/make-sleeping.js`).
+
+Install or update over SSH: `bash kindle/install.sh` (the SSH host defaults to `kindle`).
+Start: KUAL → Kindle Dashboard → Start dashboard. Exit: hold the power button for about 10 s to restart the Kindle.
+The schedule lives in `kindle/dashboard/local/env.sh`.

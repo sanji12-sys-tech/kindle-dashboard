@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '*/15 * * * *' # GitHub may start these a few minutes late
   workflow_dispatch:
+    inputs:
+      debug:
+        description: Print a summary of the TfNSW trip results
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -34,6 +39,7 @@ jobs:
         run: node src/index.js
         env:
           TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+          DEBUG_TRAINS: ${{ inputs.debug && '1' || '' }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out

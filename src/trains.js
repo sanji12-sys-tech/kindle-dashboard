@@ -27,6 +27,9 @@ async function resolveStop(stop) {
   const locs = (d.locations ?? []).filter((l) => l.type === 'stop');
   const best = locs.find((l) => l.isBest) ?? locs[0];
   if (!best) throw new Error(`Stop not found: ${stop.name}`);
+  if (process.env.DEBUG_TRAINS) {
+    console.log(`[debug] stop_finder "${stop.name}": ${locs.slice(0, 4).map((l) => `${l.id}=${l.name}${l.isBest ? '*' : ''}`).join(', ')}`);
+  }
   return best.id;
 }
 
@@ -61,6 +64,19 @@ async function directTrains(originId, dest) {
     TfNSWTR: 'true',
     version: '10.2.1.42',
   });
+
+  if (process.env.DEBUG_TRAINS) {
+    console.log(`[debug] ${dest.label}: origin=${originId} dest=${destId} journeys=${d.journeys?.length ?? 0}`);
+    for (const j of d.journeys ?? []) {
+      console.log('[debug]  ' + (j.legs ?? []).map((l) => [
+        `class=${l.transportation?.product?.class}`,
+        `line=${l.transportation?.disassembledName}`,
+        `from=${l.origin?.name}`,
+        `to=${l.destination?.name}`,
+        `dep=${l.origin?.departureTimeEstimated ?? l.origin?.departureTimePlanned}`,
+      ].join(' ')).join('  ||  '));
+    }
+  }
 
   const seen = new Set();
   const trains = [];

@@ -17,7 +17,8 @@ AFTER_REFRESH_CMD="$DIR/local/after-refresh.sh"
 LOW_BATTERY_REPORTING=${LOW_BATTERY_REPORTING:-false}
 LOW_BATTERY_THRESHOLD_PERCENT=${LOW_BATTERY_THRESHOLD_PERCENT:-10}
 
-num_refresh=0
+# Start with a full refresh so nothing from the previous screen is left behind.
+num_refresh=$FULL_DISPLAY_REFRESH_RATE
 
 init() {
   if [ -z "$TIMEZONE" ] || [ -z "$REFRESH_SCHEDULE" ]; then

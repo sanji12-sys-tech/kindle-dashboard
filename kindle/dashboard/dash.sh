@@ -152,11 +152,26 @@ rtc_sleep() {
   fi
 
   started=$(date +%s)
-  echo 0 >"$RTC"
-  echo "+$duration" >"$RTC"
-  echo "mem" >/sys/power/state 2>/dev/null
+  tries=0
+  while true; do
+    remaining=$((duration - ($(date +%s) - started)))
+    [ "$remaining" -gt 5 ] || break
+    echo 0 >"$RTC"
+    echo "+$remaining" >"$RTC"
+    asked=$(date +%s)
+    echo "mem" >/sys/power/state 2>/dev/null
+    # Back (almost) at once means the suspend was refused, which happens when asked
+    # again right after waking. Try again shortly, a few times.
+    if [ $(($(date +%s) - asked)) -le 2 ] && [ "$tries" -lt 3 ]; then
+      tries=$((tries + 1))
+      echo "Suspend refused; retrying ($tries)"
+      sleep 2
+      continue
+    fi
+    break
+  done
 
-  # If suspend was refused or ended early (e.g. a button press or USB event),
+  # If suspend still didn't happen or ended early (e.g. a button press or USB event),
   # wait out the rest instead of looping straight into another refresh.
   elapsed=$(($(date +%s) - started))
   remaining=$((duration - elapsed))

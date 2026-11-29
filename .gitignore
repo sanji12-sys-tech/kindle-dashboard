@@ -2,6 +2,7 @@ node_modules/
 out/
 *.png
 !docs/*.png
+!kindle/dashboard/sleeping.png
 .env
 .env.*
 !.env.example

@@ -15,7 +15,7 @@ const BLACK = '#000';
 const WHITE = '#fff';
 const GREY = '#555'; // dark enough to stay crisp on E-ink
 
-function text(ctx, str, x, y, { size, bold = false, align = 'left', color = BLACK } = {}) {
+export function text(ctx, str, x, y, { size, bold = false, align = 'left', color = BLACK } = {}) {
   ctx.font = `${size}px ${bold ? 'DashBold' : 'DashRegular'}`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -154,7 +154,7 @@ export function render({ now, weather, trains }) {
 }
 
 // RGBA -> 8-bit grayscale PNG (what the Kindle's screen actually shows).
-function toGrayPng(rgba) {
+export function toGrayPng(rgba) {
   const gray = Buffer.alloc(WIDTH * HEIGHT);
   for (let i = 0, p = 0; p < gray.length; i += 4, p++) {
     gray[p] = Math.round(0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]);

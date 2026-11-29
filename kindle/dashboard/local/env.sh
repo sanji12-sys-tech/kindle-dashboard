@@ -14,6 +14,11 @@ export TIMEZONE=${TIMEZONE:-"Australia/Sydney"}
 FIVE="2,7,12,17,22,27,32,37,42,47,52,57"
 export REFRESH_SCHEDULE=${REFRESH_SCHEDULE:-"$FIVE 6,9-22 * * *;37,42,47,52,57 8 * * *;2,5,8,11,14,17,20,23,26,29,32,35,38,41,44,47,50,53,56,59 7 * * *;2,5,8,11,14,17,20,23,26,29,32 8 * * *"}
 
+# Between downloads, also wake every minute from 7:00 to 8:32 just to redraw the
+# "in X min" next to each train (no Wi-Fi needed, so it's light on the battery).
+# Leave empty to turn this off.
+export COUNTDOWN_SCHEDULE=${COUNTDOWN_SCHEDULE-"* 7 * * *;0-32 8 * * *"}
+
 # Partial refreshes don't flash; every 4th refresh is a full one, to clear E-ink ghosting.
 export FULL_DISPLAY_REFRESH_RATE=${FULL_DISPLAY_REFRESH_RATE:-4}
 

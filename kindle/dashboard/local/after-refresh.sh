@@ -1,9 +1,11 @@
 #!/usr/bin/env sh
-# Runs after each screen refresh: prints the Kindle's battery level in the
-# top-right corner, which the dashboard image leaves empty for it.
+# Runs after each screen refresh: updates the train countdown, then prints the
+# Kindle's battery level in the top-right corner, which the image leaves empty for it.
 DIR="$(dirname "$0")/.."
 FBINK=/mnt/us/libkh/bin/fbink
 FONT="$DIR/AtkinsonHyperlegible-Bold.ttf"
+
+"$(dirname "$0")/countdown.sh"
 
 level=$(gasgauge-info -c 2>/dev/null)
 [ -n "$level" ] || exit 0

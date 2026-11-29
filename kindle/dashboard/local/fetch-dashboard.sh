@@ -1,20 +1,30 @@
 #!/usr/bin/env sh
-# Download the dashboard image to "$1".
+# Download the dashboard image to "$1", and the train times for the countdown
+# (departures.txt) next to it.
 # Tries kindle-dash's bundled xh first. If that fails (e.g. the known HTTPS/certificate
 # problem on some Paperwhites), falls back to the Kindle's own curl.
 # The ?t= query avoids getting an older copy from the GitHub Pages cache.
-URL="https://sanji12-sys-tech.github.io/kindle-dashboard/dashboard.png?t=$(date +%s)"
+BASE="https://sanji12-sys-tech.github.io/kindle-dashboard"
 DIR="$(dirname "$0")"
 OUT="$1"
 TMP="$OUT.tmp"
+DEPARTURES="$(dirname "$OUT")/departures.txt"
+
+# get <file name on the site> <save to>
+get() {
+  url="$BASE/$1?t=$(date +%s)"
+  if "$DIR/../xh" --check-status -d -q -o "$2" get "$url" 2>/dev/null; then
+    echo "Fetched $1 with xh"
+  elif curl -sS -f -m 30 -o "$2" "$url"; then
+    echo "Fetched $1 with curl (xh failed)"
+  else
+    echo "Fetch of $1 failed"
+    return 1
+  fi
+}
 
 rm -f "$TMP"
-if "$DIR/../xh" --check-status -d -q -o "$TMP" get "$URL" 2>/dev/null; then
-  echo "Fetched with xh"
-elif curl -sS -f -m 30 -o "$TMP" "$URL"; then
-  echo "Fetched with curl (xh failed)"
-else
-  echo "Fetch failed"
+if ! get dashboard.png "$TMP"; then
   rm -f "$TMP"
   exit 1
 fi
@@ -26,3 +36,10 @@ if [ "$(head -c 4 "$TMP" | tail -c 3)" != "PNG" ]; then
   exit 1
 fi
 mv "$TMP" "$OUT"
+
+# The countdown file must match this image (its trains and their positions), so an
+# old copy is never kept. Without it, the image's own "in X min" stays on screen.
+rm -f "$DEPARTURES"
+get departures.txt "$DEPARTURES.tmp" && mv "$DEPARTURES.tmp" "$DEPARTURES"
+rm -f "$DEPARTURES.tmp"
+exit 0

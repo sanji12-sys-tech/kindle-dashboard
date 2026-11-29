@@ -18,6 +18,8 @@ SLEEP_SCREEN_INTERVAL=${SLEEP_SCREEN_INTERVAL:-3600}
 # PW5 (FW 5.19): the wake timer is the standard Linux RTC alarm, not mxc_rtc.0/wakeup_enable.
 RTC=/sys/class/rtc/rtc0/wakealarm
 AFTER_REFRESH_CMD="$DIR/local/after-refresh.sh"
+COUNTDOWN_CMD="$DIR/local/countdown.sh"
+COUNTDOWN_SCHEDULE=${COUNTDOWN_SCHEDULE:-""}
 
 LOW_BATTERY_REPORTING=${LOW_BATTERY_REPORTING:-false}
 LOW_BATTERY_THRESHOLD_PERCENT=${LOW_BATTERY_THRESHOLD_PERCENT:-10}
@@ -164,26 +166,47 @@ rtc_sleep() {
   fi
 }
 
-# REFRESH_SCHEDULE may hold several cron expressions separated by ";"
-# (e.g. every 15 min all day, plus every 3 min at rush hour). Wake for whichever comes first.
+# Seconds until the next time in "$1": several cron expressions separated by ";"
+# (e.g. every 5 min all day, plus every 3 min at rush hour); whichever comes first.
+# Prints nothing if "$1" is empty.
 next_wakeup() {
   best=""
   old_ifs=$IFS
   IFS=';'
-  for sched in $REFRESH_SCHEDULE; do
+  for sched in $1; do
     IFS=$old_ifs
+    [ -n "$sched" ] || continue
     secs=$("$DIR/next-wakeup" --schedule="$sched" --timezone="$TIMEZONE") || continue
     if [ -z "$best" ] || [ "$secs" -lt "$best" ]; then best=$secs; fi
   done
   IFS=$old_ifs
-  echo "${best:-900}"
+  echo "$best"
+}
+
+next_refresh() {
+  secs=$(next_wakeup "$REFRESH_SCHEDULE")
+  echo "${secs:-900}"
+}
+
+# Between two downloads, wake for each COUNTDOWN_SCHEDULE time just to redraw the
+# "in X min" times. No Wi-Fi is needed, so each of these wakes takes only a moment.
+countdown_ticks() {
+  while true; do
+    refresh_in=$(next_refresh)
+    tick_in=$(next_wakeup "$COUNTDOWN_SCHEDULE")
+    # Stop when the next download comes first (it redraws the countdown anyway).
+    if [ -z "$tick_in" ] || [ "$tick_in" -ge $((refresh_in - 20)) ]; then return; fi
+    rtc_sleep "$tick_in"
+    echo "$(date) Countdown tick"
+    "$COUNTDOWN_CMD"
+  done
 }
 
 main_loop() {
   while true; do
     log_battery_stats
 
-    next_wakeup_secs=$(next_wakeup)
+    next_wakeup_secs=$(next_refresh)
 
     if [ "$next_wakeup_secs" -gt "$SLEEP_SCREEN_INTERVAL" ]; then
       action="sleep"
@@ -197,6 +220,11 @@ main_loop() {
     # (raise AWAKE_SECS in local/env.sh to leave more time for SSH)
     sleep "${AWAKE_SECS:-10}"
 
+    [ "$action" = suspend ] && countdown_ticks
+
+    # Worked out now, not before the refresh, so time spent waiting for Wi-Fi
+    # doesn't make the next wake late.
+    next_wakeup_secs=$(next_refresh)
     echo "Going to $action, next wakeup in ${next_wakeup_secs}s"
 
     rtc_sleep "$next_wakeup_secs"

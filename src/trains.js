@@ -2,8 +2,8 @@
 //
 // Why the trip endpoint and not departure_mon: a departure board only says where each train
 // ends up (e.g. "Gordon via City"), not which stations it stops at. Asking the trip planner
-// "West Ryde -> Town Hall" and keeping only direct trains answers "does this train stop at
-// Town Hall?" correctly, including when services change.
+// "West Ryde -> Town Hall" (trains only) answers "how do I get to Town Hall by train?"
+// correctly, including during trackwork, when a trip may need a change ("change at Redfern").
 import { ORIGIN, DESTINATIONS, TRAINS_PER_DESTINATION, TIMEZONE } from './config.js';
 
 const API = 'https://api.transport.nsw.gov.au/v1/tp';
@@ -63,6 +63,13 @@ async function directTrains(originId, dest) {
     calcNumberOfTrips: '8',
     TfNSWTR: 'true',
     version: '10.2.1.42',
+    // Trains only: leave out light rail (4), buses (5), coaches (7), ferries (9), school buses (11).
+    excludedMeans: 'checkbox',
+    exclMOT_4: '1',
+    exclMOT_5: '1',
+    exclMOT_7: '1',
+    exclMOT_9: '1',
+    exclMOT_11: '1',
   });
 
   if (process.env.DEBUG_TRAINS) {
@@ -81,14 +88,16 @@ async function directTrains(originId, dest) {
   const seen = new Set();
   const trains = [];
   for (const j of d.journeys ?? []) {
-    const rides = (j.legs ?? []).filter((l) => !WALK_CLASSES.has(l.transportation?.product?.class));
-    if (rides.length !== 1) continue; // needs a change, so not a direct train
+    const rides = (j.legs ?? []).filter((l) => l.transportation && !WALK_CLASSES.has(l.transportation.product?.class));
+    if (rides.length === 0) continue;
     const leg = rides[0];
-    if (leg.transportation?.product?.class !== TRAIN_CLASS) continue;
+    // Only trips that start with a train from West Ryde itself.
+    if (leg.transportation.product?.class !== TRAIN_CLASS) continue;
+    const last = rides[rides.length - 1];
 
     const planned = leg.origin.departureTimePlanned;
     const actual = leg.origin.departureTimeEstimated ?? planned;
-    const arrive = leg.destination.arrivalTimeEstimated ?? leg.destination.arrivalTimePlanned;
+    const arrive = last.destination.arrivalTimeEstimated ?? last.destination.arrivalTimePlanned;
     if (new Date(actual) < Date.now() - 60_000 || seen.has(planned)) continue;
     seen.add(planned);
 
@@ -99,10 +108,17 @@ async function directTrains(originId, dest) {
       realtime: Boolean(leg.isRealtimeControlled ?? leg.origin.departureTimeEstimated),
       platform: platformOf(leg.origin),
       line: leg.transportation.disassembledName ?? '',
-      cancelled: leg.isCancelled === true || (leg.properties?.isCancelled ?? false),
+      cancelled: rides.some((l) => l.isCancelled === true),
+      // Where to change, if it isn't a direct train (e.g. during trackwork).
+      changeAt: rides.length > 1 ? shortName(rides[1].origin.name) : null,
     });
   }
   return trains.sort((a, b) => a.departs - b.departs).slice(0, TRAINS_PER_DESTINATION);
+}
+
+// "Strathfield Station, Platform 5, Strathfield" -> "Strathfield"
+function shortName(name = '') {
+  return name.split(',')[0].replace(/\s+Station$/i, '').trim();
 }
 
 export async function getTrains() {
@@ -126,7 +142,7 @@ function sampleTrains() {
   const at = (m) => new Date(base + m * 60000);
   const make = (mins, ride) => mins.map((m, i) => ({
     departs: at(m), arrives: at(m + ride), delayMin: i === 1 ? 2 : 0,
-    realtime: true, platform: '2', line: 'T9', cancelled: false,
+    realtime: true, platform: '2', line: 'T9', cancelled: false, changeAt: null,
   }));
   return {
     sample: true,

@@ -6,7 +6,7 @@ GitHub Actions renders a 1236x1648 grayscale PNG every 15 minutes and publishes 
 
 ## Data
 - **Weather:** [Open-Meteo](https://open-meteo.com/). No key needed.
-- **Trains:** the Transport for NSW Trip Planner API (`/v1/tp/trip`). It keeps only direct trains, so every departure listed stops at that station. The key is read from the `TFNSW_API_KEY` env var and is **never committed**.
+- **Trains:** the Transport for NSW Trip Planner API (`/v1/tp/trip`). It asks for train trips only. Direct trains show their arrival time; during trackwork, trips that need a change show "change at X". The key is read from the `TFNSW_API_KEY` env var and is **never committed**.
 
 ## Run locally
 ```sh

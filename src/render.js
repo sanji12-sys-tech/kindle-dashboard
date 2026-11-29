@@ -109,7 +109,7 @@ function trainsBlock(ctx, t) {
     text(ctx, `To ${dest.label}`, x, top + 70, { size: 56, bold: true });
 
     if (dest.error || dest.trains.length === 0) {
-      text(ctx, dest.error ? 'Times unavailable' : 'No direct trains', x, top + 155, { size: 44, color: GREY });
+      text(ctx, dest.error ? 'Times unavailable' : 'No trains found', x, top + 155, { size: 44, color: GREY });
       return;
     }
 
@@ -123,6 +123,7 @@ function trainsBlock(ctx, t) {
       const bits = [];
       if (tr.platform) bits.push(`Plat ${tr.platform}`);
       if (tr.cancelled) bits.push('CANCELLED');
+      else if (tr.changeAt) bits.push(`change at ${tr.changeAt}`);
       else if (tr.delayMin >= 1) bits.push(`+${tr.delayMin} min late`);
       else if (!tr.realtime) bits.push('scheduled');
       else if (tr.arrives) bits.push(`arr ${clock(tr.arrives)}`);

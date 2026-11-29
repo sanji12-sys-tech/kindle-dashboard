@@ -4,7 +4,8 @@ DEBUG=${DEBUG:-false}
 
 DIR="$(dirname "$0")"
 ENV_FILE="$DIR/local/env.sh"
-LOG_FILE="$DIR/logs/dash.log"
+# Log in RAM, not storage (see dash.sh). It is cleared on restart.
+LOG_FILE="/tmp/kindle-dash/dash.log"
 
 mkdir -p "$(dirname "$LOG_FILE")"
 

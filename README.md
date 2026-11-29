@@ -36,7 +36,9 @@ Based on kindle-dash v1.0.0-beta.4, with fixes for the Paperwhite 5 on FW 5.19:
 - `local/fetch-dashboard.sh` tries `xh` first, falls back to `curl`, and only replaces the image with a valid PNG.
 - `local/after-refresh.sh` prints the battery level in the top-right corner with FBInk.
 - A full-size `sleeping.png` for overnight (`node src/make-sleeping.js`).
+- Working files (image, log) live in RAM (`/tmp/kindle-dash`), not the Kindle's storage.
+- A short press of the power button (`/dev/input/event0`) stops the dashboard and restarts the reader UI.
 
 Install or update over SSH: `bash kindle/install.sh` (the SSH host defaults to `kindle`).
-Start: KUAL → Kindle Dashboard → Start dashboard. Exit: hold the power button for about 10 s to restart the Kindle.
+Start: KUAL → Kindle Dashboard → Start dashboard. Exit: press the power button once (briefly). The dashboard closes and the normal Kindle screen returns. **Never force-restart** (holding power for 10+ s) while it runs: an interrupted storage write can trigger "Critical device error E3".
 The schedule lives in `kindle/dashboard/local/env.sh`.

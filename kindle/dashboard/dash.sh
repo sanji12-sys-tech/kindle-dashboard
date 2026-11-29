@@ -3,7 +3,12 @@ DEBUG=${DEBUG:-false}
 [ "$DEBUG" = true ] && set -x
 
 DIR="$(dirname "$0")"
-DASH_PNG="$DIR/dash.png"
+# Working files live in RAM (/tmp), not the Kindle's storage, so nothing is written to
+# storage every refresh. Storage writes interrupted by a forced restart can trigger E3.
+RUN_DIR=/tmp/kindle-dash
+mkdir -p "$RUN_DIR"
+DASH_PNG="$RUN_DIR/dash.png"
+POWER_KEY=/dev/input/event0 # bd71828-pwrkey on the PW5
 FETCH_DASHBOARD_CMD="$DIR/local/fetch-dashboard.sh"
 LOW_BATTERY_CMD="$DIR/local/low-battery.sh"
 
@@ -35,8 +40,23 @@ init() {
   initctl stop framework >/dev/null 2>&1
   initctl stop lab126_gui >/dev/null 2>&1
   sleep 3
+  cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor >"$RUN_DIR/governor" 2>/dev/null
   echo powersave >/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
   lipc-set-prop com.lab126.powerd preventScreenSaver 1
+
+  watch_power_button &
+}
+
+# A short press of the power button ends the dashboard cleanly and brings back the
+# normal Kindle screen. (While the dashboard runs, the reader UI and its power menu
+# are switched off, so this is the safe way out; no forced restart needed.)
+watch_power_button() {
+  # Block until the next power-key event (press or release).
+  [ -c "$POWER_KEY" ] || return
+  head -c 16 "$POWER_KEY" >/dev/null 2>&1
+  echo "$(date) Power button pressed: stopping dashboard"
+  /mnt/us/libkh/bin/fbink -q -m -M -t regular="$DIR/AtkinsonHyperlegible-Bold.ttf",px=64 "Closing dashboard..." 2>/dev/null
+  "$DIR/stop.sh"
 }
 
 prepare_sleep() {

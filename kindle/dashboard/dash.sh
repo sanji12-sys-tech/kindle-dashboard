@@ -45,6 +45,26 @@ init() {
   lipc-set-prop com.lab126.powerd preventScreenSaver 1
 
   watch_power_button &
+
+  # Something on screen straight away, rather than a blank screen while Wi-Fi connects.
+  show_message "Starting dashboard..." "Connecting to Wi-Fi"
+}
+
+FBINK=/mnt/us/libkh/bin/fbink
+FONT="$DIR/AtkinsonHyperlegible-Bold.ttf"
+shown_dashboard=false
+
+# Full-screen message: big title, smaller second line, and how to exit.
+show_message() {
+  [ -x "$FBINK" ] || return
+  "$FBINK" -q -c -f -m -t regular="$FONT",px=72,top=560,left=60,right=60 "$1"
+  [ -n "$2" ] && "$FBINK" -q -m -t regular="$FONT",px=44,top=700,left=60,right=60 "$2"
+  "$FBINK" -q -m -t regular="$FONT",px=36,top=1450,left=60,right=60 "Press the power button to exit."
+}
+
+# 12-hour clock time for an epoch, e.g. "4:35 pm".
+clock_at() {
+  date -d "@$1" "+%I:%M %p" 2>/dev/null | sed -e 's/^0//' | tr 'APM' 'apm'
 }
 
 # A short press of the power button ends the dashboard cleanly and brings back the
@@ -80,8 +100,17 @@ refresh_dashboard() {
 
   if [ "$fetch_status" -ne 0 ]; then
     echo "Not updating screen, fetch-dashboard returned $fetch_status"
+    retry_at=$(clock_at $(($(date +%s) + next_wakeup_secs)))
+    if [ "$shown_dashboard" = true ]; then
+      # Keep the last dashboard, with a small note along the bottom edge.
+      [ -x "$FBINK" ] && "$FBINK" -q -m -t regular="$FONT",px=32,top=1600,left=60,right=60 "Offline since $(clock_at "$last_ok") - retrying at $retry_at"
+    else
+      show_message "No internet connection" "Trying again at $retry_at"
+    fi
     return 1
   fi
+  shown_dashboard=true
+  last_ok=$(date +%s)
 
   if [ "$num_refresh" -eq "$FULL_DISPLAY_REFRESH_RATE" ]; then
     num_refresh=0

@@ -1,8 +1,8 @@
 name: Build dashboard
 
+# Publishes once on each push and on demand. The regular updates through the day come
+# from day.yml, which runs on a fixed timetable (GitHub's cron is too unreliable).
 on:
-  schedule:
-    - cron: '*/15 * * * *' # GitHub may start these a few minutes late
   workflow_dispatch:
     inputs:
       debug:
@@ -16,7 +16,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: read
 
 concurrency:
   group: pages
@@ -30,40 +29,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # While the rush-hour workflow is publishing every 3 minutes, scheduled runs stand aside
-      # so the two never deploy at the same moment.
-      - id: gate
-        name: Check for a rush-hour run
-        run: |
-          busy=0
-          if [ "${{ github.event_name }}" = schedule ]; then
-            for s in in_progress queued; do
-              n=$(gh api "repos/${{ github.repository }}/actions/workflows/rush.yml/runs?status=$s" --jq .total_count 2>/dev/null || echo 0)
-              busy=$((busy + n))
-            done
-          fi
-          if [ "$busy" -gt 0 ]; then echo "Rush hour is running; skipping."; echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - if: steps.gate.outputs.skip == 'false'
-        uses: actions/checkout@v7
-      - if: steps.gate.outputs.skip == 'false'
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - if: steps.gate.outputs.skip == 'false'
-        run: npm ci
+      - run: npm ci
       - name: Render dashboard
-        if: steps.gate.outputs.skip == 'false'
         run: node src/index.js
         env:
           TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
           DEBUG_TRAINS: ${{ inputs.debug && '1' || '' }}
-      - if: steps.gate.outputs.skip == 'false'
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: out
       - id: deploy
-        if: steps.gate.outputs.skip == 'false'
         uses: actions/deploy-pages@v5

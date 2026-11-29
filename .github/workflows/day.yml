@@ -1,0 +1,126 @@
+name: Daily timetable (every 5 min, every 3 min at rush hour)
+
+# GitHub's cron is too unreliable for frequent updates (a "*/15" schedule ran about once
+# an hour), so one run starts before 6am and publishes on a fixed timetable for the day:
+#   6:00-22:55  every 5 minutes
+#   7:00-8:30   every 3 minutes (rush hour)
+# Each slot is one matrix job, run one after another (max-parallel: 1). A job sets up,
+# waits for its slot time, renders and deploys. Slots already past are left out.
+on:
+  schedule:
+    - cron: '41 17 * * *' # 4:41am Sydney in daylight saving (AEDT), 3:41am otherwise
+    - cron: '41 18 * * *' # 5:41am Sydney in daylight saving, 4:41am otherwise
+  workflow_dispatch:
+    inputs:
+      slots:
+        description: Test run - number of updates, starting in about 90 s
+        default: '3'
+      every:
+        description: Test run - seconds between updates
+        default: '300'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: day
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.p.outputs.go }}
+      slots: ${{ steps.p.outputs.slots }}
+    steps:
+      - id: p
+        run: |
+          now=$(date +%s)
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            go=true
+            first=$(( now + 90 ))
+            times=$(seq "$first" "${{ inputs.every }}" $(( first + (${{ inputs.slots }} - 1) * ${{ inputs.every }} )))
+          else
+            # Both cron lines fire every day; the second finds the first still running and stands down.
+            others=$(gh api "repos/${{ github.repository }}/actions/workflows/day.yml/runs?status=in_progress" \
+              --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length" 2>/dev/null || echo 0)
+            if [ "$others" -gt 0 ]; then go=false; else go=true; fi
+            six=$(TZ=Australia/Sydney date -d 'today 06:00' +%s)
+            times=$(
+              for m in $(seq 0 5 1015); do                  # 6:00 .. 22:55
+                if [ "$m" -lt 60 ] || [ "$m" -gt 150 ]; then echo $(( six + m * 60 )); fi
+              done
+              for m in $(seq 60 3 150); do echo $(( six + m * 60 )); done   # 7:00 .. 8:30
+            )
+          fi
+          # Sorted, and only slots that haven't passed yet.
+          times=$(echo "$times" | sort -n | awk -v now="$now" '$1 > now - 60')
+          n=$(echo "$times" | grep -c . || true)
+          [ "$n" -eq 0 ] && go=false
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "slots=[$(echo "$times" | paste -sd, -)]" >> "$GITHUB_OUTPUT"
+          first=$(echo "$times" | head -n1)
+          echo "go=$go, $n slots from $(TZ=Australia/Sydney date -d @"$first" 2>/dev/null)"
+          # Each slot job has a 10-minute limit, so wait here until shortly before the first slot.
+          if [ "$go" = true ] && [ $(( first - 180 )) -gt "$(date +%s)" ]; then
+            sleep $(( first - 180 - $(date +%s) ))
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  tick:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        at: ${{ fromJSON(needs.plan.outputs.slots) }}
+    environment:
+      name: github-pages
+    steps:
+      - id: wait
+        name: Wait for this slot
+        run: |
+          target=${{ matrix.at }}
+          now=$(date +%s)
+          echo "Slot $(TZ=Australia/Sydney date -d @$target +%H:%M)"
+          if [ "$now" -gt $(( target + 120 )) ]; then
+            echo "Missed this slot; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/checkout@v7
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.wait.outputs.skip == 'false'
+        run: npm ci
+      - name: Sleep until slot time
+        if: steps.wait.outputs.skip == 'false'
+        run: |
+          now=$(date +%s)
+          [ "$now" -lt ${{ matrix.at }} ] && sleep $(( ${{ matrix.at }} - now )) || true
+      - name: Render dashboard
+        if: steps.wait.outputs.skip == 'false'
+        run: node src/index.js
+        env:
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+          name: github-pages-${{ matrix.at }}
+      - if: steps.wait.outputs.skip == 'false'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ matrix.at }}

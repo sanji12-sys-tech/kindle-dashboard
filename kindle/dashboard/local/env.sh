@@ -5,12 +5,14 @@ export WIFI_TEST_IP=${WIFI_TEST_IP:-1.1.1.1}
 export TIMEZONE=${TIMEZONE:-"Australia/Sydney"}
 
 # Several cron schedules, separated by ";". The Kindle wakes for whichever is next.
-#  1) Every 15 min from 6:05am to 10:50pm. Minutes 5/20/35/50 sit just after the
-#     GitHub build (every 15 min from :00), so the image is fresh.
-#  2) Rush hour: every 3 min from 7:02 to 8:32, 2 min after each rush-hour publish
-#     (GitHub publishes at 7:00, 7:03, ... 8:30; see .github/workflows/rush.yml).
+# Each wake is 2 min after a GitHub publish (see .github/workflows/day.yml), so the
+# image is fresh:
+#  1) Every 5 min from 6:02am to 10:57pm (GitHub publishes 6:00, 6:05, ... 22:55),
+#     except during rush hour:
+#  2) Rush hour: every 3 min from 7:02 to 8:32 (GitHub publishes 7:00, 7:03, ... 8:30).
 # Overnight the screen shows the "sleeping" image and the Kindle stays suspended.
-export REFRESH_SCHEDULE=${REFRESH_SCHEDULE:-"5,20,35,50 6-22 * * *;2,5,8,11,14,17,20,23,26,29,32,35,38,41,44,47,50,53,56,59 7 * * *;2,5,8,11,14,17,20,23,26,29,32 8 * * *"}
+FIVE="2,7,12,17,22,27,32,37,42,47,52,57"
+export REFRESH_SCHEDULE=${REFRESH_SCHEDULE:-"$FIVE 6,9-22 * * *;37,42,47,52,57 8 * * *;2,5,8,11,14,17,20,23,26,29,32,35,38,41,44,47,50,53,56,59 7 * * *;2,5,8,11,14,17,20,23,26,29,32 8 * * *"}
 
 # Partial refreshes don't flash; every 4th refresh is a full one, to clear E-ink ghosting.
 export FULL_DISPLAY_REFRESH_RATE=${FULL_DISPLAY_REFRESH_RATE:-4}

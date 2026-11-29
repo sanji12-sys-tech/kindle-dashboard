@@ -74,6 +74,11 @@ export async function getWeather() {
     }))
     .filter((h) => h.time.slice(0, 13) >= nowHour);
 
+  // The "Now" column should match the big current-conditions icon, not the hourly forecast.
+  if (hours[0]) {
+    hours[0] = { ...hours[0], temp: c.temperature_2m, icon: describe(c.weather_code).icon, isDay: c.is_day === 1 };
+  }
+
   const restOfToday = hours.filter((h) => h.time.startsWith(today));
   const rain = rainVerdict(restOfToday);
 

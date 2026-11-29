@@ -54,7 +54,8 @@ function weatherBlock(ctx, w) {
   const x = 520;
   text(ctx, deg(w.now.temp), x - 10, top + 235, { size: 230, bold: true });
   text(ctx, w.now.text, x, top + 312, { size: 62, bold: true });
-  text(ctx, `Feels like ${deg(w.now.feelsLike)}`, x, top + 368, { size: 42, color: GREY });
+  const asOf = w.stale ? `  ·  as of ${clock(new Date(w.fetchedAt))}` : '';
+  text(ctx, `Feels like ${deg(w.now.feelsLike)}${asOf}`, x, top + 368, { size: 42, color: GREY });
 
   // Stats row.
   const stats = [

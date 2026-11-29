@@ -5,6 +5,7 @@
 // "West Ryde -> Town Hall" (trains only) answers "how do I get to Town Hall by train?"
 // correctly, including during trackwork, when a trip may need a change ("change at Redfern").
 import { ORIGIN, DESTINATIONS, TRAINS_PER_DESTINATION, TIMEZONE } from './config.js';
+import { fetchJson } from './http.js';
 
 const API = 'https://api.transport.nsw.gov.au/v1/tp';
 const WALK_CLASSES = new Set([99, 100]); // footpath legs
@@ -13,12 +14,7 @@ const TRAIN_CLASS = 1;
 async function tfnsw(path, params) {
   const key = process.env.TFNSW_API_KEY;
   const url = `${API}/${path}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
-  const res = await fetch(url, {
-    headers: { Authorization: `apikey ${key}` },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) throw new Error(`TfNSW ${path} HTTP ${res.status}`);
-  return res.json();
+  return fetchJson(url, { headers: { Authorization: `apikey ${key}` }, label: `TfNSW ${path}` });
 }
 
 async function resolveStop(stop) {

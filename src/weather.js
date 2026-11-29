@@ -1,5 +1,6 @@
 // Weather from Open-Meteo (free, no API key).
 import { LOCATION, TIMEZONE } from './config.js';
+import { fetchJson } from './http.js';
 
 const WMO = {
   0: ['Clear', 'clear'],
@@ -51,11 +52,7 @@ export async function getWeather() {
     hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
   });
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
-  const d = await res.json();
+  const d = await fetchJson(`https://api.open-meteo.com/v1/forecast?${params}`, { label: 'Open-Meteo' });
 
   const c = d.current;
   const today = d.daily.time[0];

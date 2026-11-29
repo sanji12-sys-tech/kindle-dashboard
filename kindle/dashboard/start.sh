@@ -11,7 +11,7 @@ mkdir -p "$(dirname "$LOG_FILE")"
 # shellcheck disable=SC1090
 [ -f "$ENV_FILE" ] && . "$ENV_FILE"
 
-if pgrep -f "dashboard/dash.sh" >/dev/null 2>&1; then
+if pgrep -f "[d]ashboard/dash.sh" >/dev/null 2>&1; then
   echo "Dashboard is already running"
   exit 0
 fi

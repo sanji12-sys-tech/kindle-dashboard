@@ -49,10 +49,15 @@ if (!weather && !trainsResult) {
   process.exit(1);
 }
 
-const png = render({ now, weather, trains });
+const slots = [];
+const png = render({ now, weather, trains, slots });
 await mkdir(OUT, { recursive: true });
 const file = new URL('dashboard.png', OUT);
 await writeFile(file, png);
+// For the Kindle's own countdown: one line per train, easy to read in busybox sh.
+//   <departure, Unix seconds> <box left> <box top> <box width> <box height>
+await writeFile(new URL('departures.txt', OUT),
+  slots.map((s) => `${Math.round(s.departs / 1000)} ${s.x} ${s.y} ${s.w} ${s.h}\n`).join(''));
 await writeFile(new URL('index.html', OUT), '<!doctype html><meta charset="utf-8"><title>Kindle dashboard</title><img src="dashboard.png" style="max-height:100vh" alt="dashboard">\n');
 if (weather) {
   // Re-publish the weather (fresh or still-valid saved copy) for the next run's fallback.

@@ -100,13 +100,25 @@ function weatherBlock(ctx, w) {
   });
 }
 
-function trainsBlock(ctx, t) {
+// "in 4 min", "now" or "gone": also drawn by the Kindle every minute (local/countdown.sh).
+export const COUNTDOWN = { size: 44 };
+export function countdownText(departs, now) {
+  const mins = Math.floor((departs - now) / 60000);
+  if (mins < 0) return 'gone';
+  if (mins === 0) return 'now';
+  return `in ${mins} min`;
+}
+
+function trainsBlock(ctx, t, now, slots) {
   const top = 1120;
   rule(ctx, top);
   const colW = (WIDTH - 2 * M) / 2;
+  ctx.font = '70px DashBold';
+  const clockW = ctx.measureText('12:59 pm').width; // widest departure time
 
   t.destinations.forEach((dest, i) => {
     const x = M + colW * i + (i === 1 ? 30 : 0);
+    const colRight = i === 0 ? M + colW - 20 : WIDTH - M;
     text(ctx, `To ${dest.label}`, x, top + 70, { size: 56, bold: true });
 
     if (dest.error || dest.trains.length === 0) {
@@ -129,6 +141,14 @@ function trainsBlock(ctx, t) {
       else if (!tr.realtime) bits.push('scheduled');
       else if (tr.arrives) bits.push(`arr ${clock(tr.arrives)}`);
       text(ctx, bits.join('  ·  '), x, y + 42, { size: 36, color: GREY });
+
+      // Countdown box, right of the departure time. The Kindle clears and redraws it.
+      if (!tr.cancelled) {
+        const box = { x: Math.round(x + clockW + 24), y: y - 54, w: 0, h: 64 };
+        box.w = Math.round(colRight - box.x);
+        text(ctx, countdownText(tr.departs, now), box.x, y - 4, { size: COUNTDOWN.size, bold: true });
+        slots?.push({ departs: tr.departs, ...box });
+      }
     });
   });
 
@@ -141,7 +161,8 @@ function trainsBlock(ctx, t) {
   }
 }
 
-export function render({ now, weather, trains }) {
+// `slots`, if given, is filled with where each train's countdown box is (for the Kindle).
+export function render({ now, weather, trains, slots }) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = WHITE;
@@ -149,7 +170,7 @@ export function render({ now, weather, trains }) {
 
   header(ctx, now);
   weatherBlock(ctx, weather);
-  trainsBlock(ctx, trains);
+  trainsBlock(ctx, trains, now, slots);
 
   return toGrayPng(ctx.getImageData(0, 0, WIDTH, HEIGHT).data);
 }
